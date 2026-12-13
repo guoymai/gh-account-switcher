@@ -316,7 +316,7 @@ func route(method: String, path: String, body: String) -> (String, String) {
 
 class HTTPServer {
     var listener: NWListener?
-    let queue = DispatchQueue(label: "ghswitcher.http", attributes: .concurrent)
+    let queue = DispatchQueue(label: "ghswitcher.http")   // serial: avoid concurrent COW string access
 
     func start() {
         let params = NWParameters.tcp
@@ -389,8 +389,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             + "[ -n \"$STILL\" ] && echo \"$STILL\" | /usr/bin/xargs /bin/kill -9 2>/dev/null"])
 
         loadConfig()
-        refresh()
+        // Bind the port immediately; refresh account/git state in the background
+        // so a slow `gh auth status` never delays startup.
         server.start()
+        DispatchQueue.global().async { refresh() }
 
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let btn = item.button {
@@ -442,11 +444,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ note: Notification) { server.stop() }
 }
 
-let app = NSApplication.shared
-let delegate = AppDelegate()
-app.delegate = delegate
-app.setActivationPolicy(.accessory)
-app.run()
 
 // MARK: - Embedded web UI
 
@@ -587,3 +584,9 @@ function showToast(t){ var el=$('toast'); el.textContent=t;
 window.onload=function(){ refresh(); setInterval(refresh, 4000); };
 </script></body></html>
 """
+
+let app = NSApplication.shared
+let delegate = AppDelegate()
+app.delegate = delegate
+app.setActivationPolicy(.accessory)
+app.run()
