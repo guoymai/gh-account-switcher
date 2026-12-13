@@ -32,6 +32,23 @@ let stateLock = NSLock()
 
 let configPath = NSHomeDirectory() + "/.gh-account-switcher.json"
 
+// Finder-launched apps only get /usr/bin:/bin:/usr/sbin:/sbin in PATH, which
+// misses Homebrew's gh. Resolve common locations so switching always works.
+func resolveTool(_ name: String) -> String {
+    let fm = FileManager.default
+    let envPath = ProcessInfo.processInfo.environment["PATH"] ?? ""
+    var candidates: [String] = []
+    for dir in envPath.split(separator: ":") {
+        candidates.append(String(dir) + "/" + name)
+    }
+    candidates += ["/opt/homebrew/bin/" + name, "/usr/local/bin/" + name,
+                   "/usr/bin/" + name, "/bin/" + name]
+    for c in candidates where fm.isExecutableFile(atPath: c) { return c }
+    return name
+}
+
+let ghPath = resolveTool("gh")
+
 func runCmd(_ args: [String], input: String? = nil, extraEnv: [String: String] = [:]) -> (Int32, String) {
     let p = Process()
     p.executableURL = URL(fileURLWithPath: "/usr/bin/env")
@@ -90,7 +107,7 @@ func jsonString(_ obj: Any) -> String {
 // MARK: - Account / git state
 
 func refreshUnlocked() {
-    let (rc, out) = runCmd(["gh", "auth", "status", "--json", "hosts"],
+    let (rc, out) = runCmd([ghPath, "auth", "status", "--json", "hosts"],
                            extraEnv: proxyEnv(state))
     var accounts: [[String: Any]] = []
     var active = ""
@@ -164,7 +181,7 @@ func switchAccount(_ login: String) -> String {
     guard login.range(of: "^[A-Za-z0-9][A-Za-z0-9-]{0,38}$", options: .regularExpression) != nil else {
         return "用户名不合法"
     }
-    let (rc, out) = runCmd(["gh", "auth", "switch", "-h", "github.com", "-u", login],
+    let (rc, out) = runCmd([ghPath, "auth", "switch", "-h", "github.com", "-u", login],
                            extraEnv: proxyEnv(state))
     if rc != 0 { return "切换失败: \(String(out.prefix(400)))" }
     _ = runCmd(["git", "config", "--global", "user.name", login])
@@ -175,7 +192,7 @@ func switchAccount(_ login: String) -> String {
 
 func addToken(_ token: String) -> String {
     if token.isEmpty { return "请先粘贴 token" }
-    let (rc, out) = runCmd(["gh", "auth", "login", "--with-token"],
+    let (rc, out) = runCmd([ghPath, "auth", "login", "--with-token"],
                            input: token, extraEnv: proxyEnv(state))
     refresh()
     return rc == 0 ? "已通过 token 添加账号" : "添加失败: \(String(out.prefix(400)))"
@@ -185,7 +202,7 @@ func logoutAccount(_ login: String) -> String {
     guard login.range(of: "^[A-Za-z0-9][A-Za-z0-9-]{0,38}$", options: .regularExpression) != nil else {
         return "用户名不合法"
     }
-    let (rc, out) = runCmd(["gh", "auth", "logout", "-u", login, "--no-revoke"],
+    let (rc, out) = runCmd([ghPath, "auth", "logout", "-u", login, "--no-revoke"],
                            extraEnv: proxyEnv(state))
     refresh()
     return rc == 0 ? "已从本机移除 \(login)" : "移除失败: \(String(out.prefix(400)))"
@@ -226,7 +243,7 @@ func browserLogin() -> String {
         var env = ProcessInfo.processInfo.environment
         for (k, v) in proxyEnv(state) { env[k] = v }
         p.environment = env
-        p.arguments = ["gh", "auth", "login", "--web", "--clipboard",
+        p.arguments = [ghPath, "auth", "login", "--web", "--clipboard",
                        "-h", "github.com", "--git-protocol", "https", "--skip-ssh-key"]
         p.standardInput = nil
         let pipe = Pipe()
