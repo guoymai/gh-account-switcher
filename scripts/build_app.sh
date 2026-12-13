@@ -30,8 +30,8 @@ cat > "$OUT/Contents/Info.plist" <<'PLIST'
   <key>CFBundleName</key><string>GitHub 账号切换器</string>
   <key>CFBundleDisplayName</key><string>GitHub 账号切换器</string>
   <key>CFBundleIdentifier</key><string>com.guoymai.gh-account-switcher</string>
-  <key>CFBundleVersion</key><string>1.1.0</string>
-  <key>CFBundleShortVersionString</key><string>1.1.0</string>
+  <key>CFBundleVersion</key><string>1.1.1</string>
+  <key>CFBundleShortVersionString</key><string>1.1.1</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleExecutable</key><string>GitHub账号切换器</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
