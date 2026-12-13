@@ -30,7 +30,7 @@
 
 ## 从源码构建
 
-需要 macOS + Swift（`swiftc`）+ Python 3。`gh` CLI 需已安装。
+需要 macOS + Swift（`swiftc`）。`gh` CLI 需已安装。无需 Python 或其他运行时。
 
 ```bash
 git clone https://github.com/guoymai/gh-account-switcher.git
@@ -44,16 +44,15 @@ cd gh-account-switcher
 
 ```
 src/
-  menu_bar_app.swift      菜单栏 app（Swift/AppKit）
-  gh_account_switcher.py  本地 Web 服务 + 管理页面
-  make_icon.swift         图标生成器
+  menu_bar_app.swift      完整 app：菜单栏 + 内嵌 HTTP 服务 + Web 管理页面
+  make_icon.swift        图标生成器
 scripts/
   build_app.sh            一键构建 app
 ```
 
 ## 原理
 
-- 菜单栏 app 启动一个监听 `127.0.0.1:8742` 的 Python HTTP 服务，并把自身 PID 传给服务作为看门狗
+- 菜单栏 app 内嵌一个监听 `127.0.0.1:8742` 的 HTTP 服务（Network.framework），所有逻辑都在同一个 Swift 进程中，无外部运行时依赖
 - 浏览器管理页通过 `/api/*` 接口调用 `gh auth switch/login/logout` 和 `git config`
 - `gh auth login --web` 在后台线程运行，捕获其输出的 device code 与 URL，主动调用系统默认浏览器打开授权页面
 - 所有账号凭据由 `gh` 管理，存于 macOS 钥匙串；本工具不接触 token 明文

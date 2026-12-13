@@ -20,7 +20,6 @@ echo "==> Assembling app bundle"
 rm -rf "$OUT"
 mkdir -p "$OUT/Contents/MacOS" "$OUT/Contents/Resources"
 cp "$ROOT/build/GitHub账号切换器" "$OUT/Contents/MacOS/GitHub账号切换器"
-cp "$SRC/gh_account_switcher.py" "$OUT/Contents/Resources/gh_account_switcher.py"
 cp "$ICNS" "$OUT/Contents/Resources/AppIcon.icns"
 chmod +x "$OUT/Contents/MacOS/GitHub账号切换器"
 
@@ -31,8 +30,8 @@ cat > "$OUT/Contents/Info.plist" <<'PLIST'
   <key>CFBundleName</key><string>GitHub 账号切换器</string>
   <key>CFBundleDisplayName</key><string>GitHub 账号切换器</string>
   <key>CFBundleIdentifier</key><string>com.guoymai.gh-account-switcher</string>
-  <key>CFBundleVersion</key><string>1.0.0</string>
-  <key>CFBundleShortVersionString</key><string>1.0.0</string>
+  <key>CFBundleVersion</key><string>1.1.0</string>
+  <key>CFBundleShortVersionString</key><string>1.1.0</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleExecutable</key><string>GitHub账号切换器</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
