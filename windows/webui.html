@@ -1,0 +1,135 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GitHub 账号切换器</title><style>
+:root { color-scheme: light dark; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', sans-serif;
+       max-width: 760px; margin: 40px auto; padding: 0 20px; line-height: 1.5; }
+h1 { font-size: 1.6em; }
+h2 { font-size: 1.15em; margin-top: 2em; }
+.card { border: 1px solid #8885; border-radius: 10px; padding: 16px; margin: 12px 0; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+button { padding: 8px 14px; border-radius: 7px; border: 1px solid #8886;
+         background: #0a84ff; color: #fff; cursor: pointer; font-size: 14px; }
+button.secondary { background: transparent; color: inherit; }
+button.danger { background: #d70015; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+input[type=text], input[type=password] { padding: 8px; border-radius: 6px;
+       border: 1px solid #8886; background: #fff2; color: inherit; flex: 1; min-width: 160px; }
+.active { font-weight: 700; color: #30d158; }
+.msg { font-size: .9em; color: #888; white-space: pre-wrap; }
+code { background: #8882; padding: 2px 5px; border-radius: 4px; }
+#accounts { transition: opacity .25s ease; }
+#accounts.busy { opacity: .45; pointer-events: none; }
+#accounts.flash { animation: flash .7s ease; }
+@keyframes flash { 0% { background: #30d15833; } 100% { background: transparent; } }
+.spinner { display:inline-block; width:12px; height:12px; vertical-align:-2px;
+  margin-right:6px; border:2px solid #ffffff88; border-top-color:#fff; border-radius:50%;
+  animation: spin .7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+#toast { transition: opacity .25s ease, transform .25s ease; opacity:0; transform:translateY(-8px); }
+#toast.show { opacity:1; transform:translateY(0); }
+#loginpanel { background:#0a84ff18; border:1px solid #0a84ff55; border-radius:10px; padding:16px; margin:12px 0; }
+#loginpanel .code { font-size:1.5em; font-weight:700; letter-spacing:2px; font-family: ui-monospace, monospace; color:#0a84ff; }
+#loginpanel a { color:#0a84ff; }
+</style></head><body>
+<h1>GitHub 账号切换器</h1>
+<div id="toast" class="card" style="display:none;background:#0a84ff;color:#fff"></div>
+<p id="status" class="msg">加载中…</p>
+<h2>已登录账号</h2><div id="accounts"></div>
+<div class="row" style="margin-top:12px">
+  <button id="btn-web" onclick="api('/api/browser-login')">浏览器登录新账号</button>
+  <button class="secondary" onclick="refresh()">刷新</button>
+</div>
+<div id="loginpanel" style="display:none">
+  <div>正在等待浏览器授权…</div>
+  <div style="margin-top:8px">一次性设备码：<span id="logcode" class="code">获取中…</span></div>
+  <div style="margin-top:6px">授权网址：<a id="logurl" href="https://github.com/login/device" target="_blank">https://github.com/login/device</a></div>
+  <div class="msg" style="margin-top:6px">设备码也已复制到剪贴板。若浏览器没有自动打开，请点上面的网址并输入设备码。</div>
+</div>
+<p class="msg">添加账号后可在上方切换；切换时会同步 git 全局 user.name/user.email 为 <code>&lt;用户名&gt;@163.com</code>。</p>
+<h2>git 全局身份</h2>
+<div class="card row">
+  <input id="gitname" type="text" placeholder="user.name">
+  <input id="gitemail" type="text" placeholder="user.email">
+  <button onclick="api('/api/identity',{name:$('gitname').value,email:$('gitemail').value})">保存身份</button>
+</div>
+<h2>本机 Git 代理信息（只读）</h2>
+<div id="gitproxy" class="card msg">加载中…</div>
+<h2>本工具代理（可选）</h2>
+<div class="card row">
+  <input id="proxy" type="text" placeholder="http://127.0.0.1:7897（github.com DNS 异常时需要）">
+  <button onclick="api('/api/proxy',{url:$('proxy').value})">保存代理</button>
+</div>
+<p class="msg">粘贴 Personal Access Token 添加账号（需 repo / read:org / gist 权限）：</p>
+<div class="card row">
+  <input id="token" type="password" placeholder="ghp_…">
+  <button onclick="api('/api/add-by-token',{token:$('token').value});$('token').value=''">用 Token 登录</button>
+</div>
+<h2 id="logsection" style="display:none">日志</h2><div id="msgs" class="msg" style="display:none"></div>
+<script>
+function $(id){return document.getElementById(id)}
+function esc(s){var d=document.createElement('div');d.textContent=s;return d.innerHTML}
+function api(path, body, cb){
+  fetch(path, {method:'POST', headers:{'Content-Type':'application/json'},
+    body: body ? JSON.stringify(body) : '{}'})
+    .then(r=>r.json()).then(d=>{ if(d && d.toast) showToast(d.toast); if(cb)cb(d); refresh(); });
+}
+function switchAccount(login, btn){
+  if(btn.dataset.busy) return;
+  btn.dataset.busy='1'; btn.disabled=true;
+  btn.innerHTML='<span class="spinner"></span>切换中…';
+  $('accounts').classList.add('busy');
+  fetch('/api/switch', {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({login:login})})
+    .then(r=>r.json()).then(d=>{
+      refresh(true);
+      $('accounts').classList.add('flash');
+      setTimeout(function(){ $('accounts').classList.remove('flash'); }, 750);
+      if(d && d.toast) showToast(d.toast);
+    }).catch(function(){ btn.disabled=false; btn.textContent='切换'; btn.dataset.busy=''; })
+    .finally(function(){ $('accounts').classList.remove('busy'); });
+}
+var refreshing=false;
+function refresh(force){
+  if(refreshing && !force) return; refreshing=true;
+  fetch('/api/state').then(r=>r.json()).then(d=>{
+    var a=$('accounts'); a.innerHTML='';
+    (d.accounts||[]).forEach(function(x){
+      var div=document.createElement('div'); div.className='card row';
+      var isActive = x.login===d.active;
+      div.innerHTML='<span class="'+(isActive?'active':'')+'">'+
+        (isActive?'✓ ':'')+x.login+(isActive?'（当前）':'')+'</span>';
+      var sp=document.createElement('span'); sp.style.flex='1'; div.appendChild(sp);
+      if(!isActive){ var b=document.createElement('button'); b.textContent='切换';
+        b.onclick=function(){switchAccount(x.login,b)}; div.appendChild(b); }
+      var del=document.createElement('button'); del.className='danger'; del.textContent='移除';
+      del.onclick=function(){ if(confirm('确定移除 '+x.login+'？')) api('/api/logout',{login:x.login}); };
+      div.appendChild(del); a.appendChild(div);
+    });
+    if(!(d.accounts||[]).length) a.innerHTML='<div class="msg">没有已登录的 GitHub 账号</div>';
+    $('gitname').value=d.git_name||''; $('gitemail').value=d.git_email||'';
+    $('proxy').value=d.proxy||'';
+    $('gitproxy').innerHTML='<div>https.proxy: <code>'+esc(d.git_https_proxy||'(未设置)')+'</code></div>'+
+      '<div>http.proxy: <code>'+esc(d.git_http_proxy||'(未设置)')+'</code></div>'+
+      '<div>环境变量: <code>'+esc(d.git_proxy_env||'(未设置)')+'</code></div>'+
+      '<div>凭据助手: <code>'+esc(d.git_credential_helper||'(未设置)')+'</code></div>';
+    var msgs=(d.messages||[]).join('\n');
+    $('msgs').textContent=msgs;
+    $('msgs').style.display=msgs?'block':'none';
+    $('logsection').style.display=msgs?'block':'none';
+    $('status').textContent=d.active?('当前活跃账号: '+d.active):'未登录';
+    var lp=$('loginpanel');
+    lp.style.display=d.login_active?'block':'none';
+    if(d.login_active){
+      $('logcode').textContent=d.login_code||'获取中…';
+      if(d.login_url) $('logurl').href=d.login_url;
+    }
+    refreshing=false;
+  }).catch(function(){refreshing=false});
+}
+function showToast(t){ var el=$('toast'); el.textContent=t;
+  el.style.display='block'; requestAnimationFrame(function(){ el.classList.add('show'); });
+  clearTimeout(window._tt); window._tt=setTimeout(function(){
+    el.classList.remove('show'); setTimeout(function(){el.style.display='none'},250); },3500); }
+window.onload=function(){ refresh(); setInterval(refresh, 4000); };
+</script></body></html>

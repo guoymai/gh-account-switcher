@@ -1,6 +1,11 @@
 # GitHub 账号切换器
 
-一个极小的 macOS 菜单栏工具，用于在多台 GitHub 账号之间快速切换，并自动同步本地 git 身份。点击菜单栏图标打开浏览器管理页面完成所有操作。
+一个极小的**跨平台**工具，用于在多台 GitHub 账号之间快速切换，并自动同步本地 git 身份。点击菜单栏/托盘图标打开浏览器管理页面完成所有操作。
+
+| 平台 | 形态 | 源码 | 安装 |
+| --- | --- | --- | --- |
+| macOS | 菜单栏 `.app`（Swift） | [`src/`](src/) | [Releases](../../releases) 下载 `.zip` |
+| Windows | 系统托盘 `.exe`（Python） | [`windows/`](windows/) | [Releases](../../releases) 下载 `.exe` |
 
 ## 功能
 
@@ -56,6 +61,17 @@ scripts/
 - 浏览器管理页通过 `/api/*` 接口调用 `gh auth switch/login/logout` 和 `git config`
 - `gh auth login --web` 在后台线程运行，捕获其输出的 device code 与 URL，主动调用系统默认浏览器打开授权页面
 - 所有账号凭据由 `gh` 管理，存于 macOS 钥匙串；本工具不接触 token 明文
+
+## Windows 版
+
+单文件 exe，双击后静默驻留系统托盘（蓝色 ⇄ 图标），点击图标打开浏览器管理页，功能与 macOS 版一致。详见 [`windows/README.md`](windows/README.md)。
+
+- 前置：Windows 10/11 + GitHub CLI（`gh`）+ git
+- 下载：从 [Releases](../../releases) 获取 `GitHub账号切换器-win-*.exe`，双击运行，无需 Python 环境
+- 构建：见 `windows/build.bat`（需 pystray / pillow / pyinstaller）
+- 代理：若 github.com 直连不稳定，在管理页「本工具代理」填入本机代理（如 `http://127.0.0.1:7890`）
+
+Windows 版实现要点：Python 标准库 HTTP 服务 + pystray 托盘，PyInstaller 单文件打包；执行 gh 时剥离父进程继承的会话代理变量，避免授权成功后换 token 失败。
 
 ## 许可证
 
